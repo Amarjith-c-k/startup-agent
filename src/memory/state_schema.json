@@ -1,0 +1,97 @@
+{
+  "session_schema": {
+    "session_id": "string",
+    "idea": "string",
+    "intake": {
+      "summary": "string",
+      "structured_output": {
+        "problem": "string",
+        "solution": "string",
+        "target_users": "array",
+        "industry": "string",
+        "constraints": "array",
+        "open_questions": "array"
+      },
+      "reasoning_notes": "string",
+      "next_action": "string"
+    },
+    "market_research": {
+      "summary": "string",
+      "structured_output": {
+        "market_size": {
+          "tam": "number",
+          "sam": "number",
+          "som": "number"
+        },
+        "market_trends": "array",
+        "growth_rate": "number",
+        "key_insights": "array",
+        "market_segments": "array"
+      },
+      "reasoning_notes": "string",
+      "next_action": "string"
+    },
+    "competitors": {
+      "summary": "string",
+      "structured_output": {
+        "direct_competitors": "array",
+        "indirect_competitors": "array",
+        "competitive_advantages": "array",
+        "differentiation_strategy": "string",
+        "market_positioning": "string"
+      },
+      "reasoning_notes": "string",
+      "next_action": "string"
+    },
+    "product_architecture": {
+      "summary": "string",
+      "structured_output": {
+        "tech_stack": "object",
+        "core_features": "array",
+        "architecture_diagram": "string",
+        "scalability_considerations": "array",
+        "security_considerations": "array"
+      },
+      "reasoning_notes": "string",
+      "next_action": "string"
+    },
+    "finance": {
+      "summary": "string",
+      "structured_output": {
+        "revenue_model": "string",
+        "pricing_strategy": "object",
+        "unit_economics": "object",
+        "financial_projections": "object",
+        "funding_requirements": "object"
+      },
+      "reasoning_notes": "string",
+      "next_action": "string"
+    },
+    "pitch": {
+      "summary": "string",
+      "structured_output": {
+        "pitch_sections": "object",
+        "pitch_markdown": "string",
+        "key_metrics": "array",
+        "call_to_action": "string"
+      },
+      "reasoning_notes": "string",
+      "next_action": "string"
+    },
+    "evaluation": {
+      "summary": "string",
+      "structured_output": {
+        "score": "number",
+        "score_breakdown": "object",
+        "strengths": "array",
+        "weaknesses": "array",
+        "refinement_plan": "array",
+        "recommendations": "array"
+      },
+      "reasoning_notes": "string",
+      "next_action": "string"
+    },
+    "refinement_rounds": "number"
+  }
+}
+

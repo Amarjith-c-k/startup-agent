@@ -1,0 +1,26 @@
+User Idea
+   ↓
+[Intake Agent]
+   ↓
+Parallel Stage ────────────────┐
+[Market Research Agent]         │
+[Competitor Agent]              │
+                                └─────→ Aggregator/Session Store
+                                         ↓
+                                [Product & Architecture Agent]
+                                         ↓
+                                [Finance Modeling Agent (tool-enabled)]
+                                         ↓
+                                [Pitch Generator Agent]
+                                         ↓
+                                [Evaluator Agent]
+                                         ↓
+                    ┌────────────────────┴────────────────────┐
+                    │                                          │
+       Score ≥ threshold or max refinement reached     Score < threshold
+                    │                                          │
+              Final Output/Export                → Auto Refinement (Max: 2 loops)
+                                                        ↓
+                                                Ask User if Continue?
+                    │                                          │
+                   Done                                 If Yes → Loop Again
