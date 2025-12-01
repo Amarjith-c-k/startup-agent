@@ -1,30 +1,42 @@
-from typing import Dict, Any
+from typing import Dict, Any, Optional, Sequence
 import logging
 import json
 
-from ..utils.gemini_client import GeminiClient
+from .base_agent import BaseAgent
+from ..utils.llm_factory import get_gemini_model
 
 logger = logging.getLogger(__name__)
 
-class ProductArchitectureAgent:
+
+class ProductArchitectureAgent(BaseAgent):
     """
     Designs the product architecture, tech stack, and core features.
-    Uses Gemini to create comprehensive technical architecture.
+    Uses Gemini (via google-adk) to create comprehensive technical architecture.
     """
 
-    def __init__(self, session_manager):
-        self.session = session_manager
-        self.gemini = GeminiClient()
+    def __init__(
+        self,
+        session_manager,
+        *,
+        model=None,
+        session_service=None,
+        memory_service=None,
+        tools: Optional[Sequence[Any]] = None,
+    ):
+        super().__init__(
+            name="ProductArchitectureAgent",
+            instruction="You are a senior technical architect focused on scalable, secure, and modern systems.",
+            model=model or get_gemini_model(),
+            tools=tools,
+        )
+        self._session = session_manager
 
     def run(self, context: Dict[str, Any]) -> Dict[str, Any]:
         logger.info("Running ProductArchitectureAgent.")
 
-        # Get context from session
-        intake_data = self.session.get("intake")
-        market_data = self.session.get("market_research")
-        competitor_data = self.session.get("competitors")
-
-        system_instruction = """You are a senior technical architect. Design scalable, modern tech stacks and product architectures. Consider best practices, scalability, security, and cost-effectiveness."""
+        intake_data = self._session.get("intake")
+        market_data = self._session.get("market_research")
+        competitor_data = self._session.get("competitors")
 
         prompt = f"""Based on this startup context:
 
@@ -46,29 +58,33 @@ Be specific with technology choices and justify them."""
                 "frontend": "string",
                 "backend": "string",
                 "database": "string",
-                "infrastructure": "string"
+                "infrastructure": "string",
             },
             "core_features": ["array of strings"],
             "architecture_diagram": "string (text description)",
             "scalability_considerations": ["array of strings"],
-            "security_considerations": ["array of strings"]
+            "security_considerations": ["array of strings"],
         }
 
         try:
-            structured_output = self.gemini.generate_structured(
+            structured_output = self.generate_structured(
                 prompt=prompt,
                 output_schema=output_schema,
-                system_instruction=system_instruction,
                 temperature=0.7,
             )
 
-            summary = f"Product architecture designed. Tech stack: {structured_output.get('tech_stack', {}).get('frontend', 'N/A')} + {structured_output.get('tech_stack', {}).get('backend', 'N/A')}, {len(structured_output.get('core_features', []))} core features identified."
+            summary = (
+                "Product architecture designed. Tech stack: "
+                f"{structured_output.get('tech_stack', {}).get('frontend', 'N/A')} + "
+                f"{structured_output.get('tech_stack', {}).get('backend', 'N/A')}, "
+                f"{len(structured_output.get('core_features', []))} core features identified."
+            )
 
             result = {
                 "summary": summary,
                 "structured_output": structured_output,
                 "reasoning_notes": "Architecture design completed using Gemini model",
-                "next_action": "run_finance_agent"
+                "next_action": "run_finance_agent",
             }
 
             logger.info("ProductArchitectureAgent completed successfully")
@@ -79,13 +95,18 @@ Be specific with technology choices and justify them."""
             return {
                 "summary": "Error designing product architecture",
                 "structured_output": {
-                    "tech_stack": {"frontend": "Error", "backend": "Error", "database": "Error", "infrastructure": "Error"},
+                    "tech_stack": {
+                        "frontend": "Error",
+                        "backend": "Error",
+                        "database": "Error",
+                        "infrastructure": "Error",
+                    },
                     "core_features": [],
                     "architecture_diagram": "Error",
                     "scalability_considerations": [],
-                    "security_considerations": []
+                    "security_considerations": [],
                 },
                 "reasoning_notes": f"Error: {str(e)}",
-                "next_action": "error"
+                "next_action": "error",
             }
 

@@ -1,33 +1,45 @@
-from typing import Dict, Any
+from typing import Dict, Any, Optional, Sequence
 import logging
 import json
 
-from ..utils.gemini_client import GeminiClient
+from .base_agent import BaseAgent
+from ..utils.llm_factory import get_gemini_model
 from ..utils.formatting import format_pitch_section
 
 logger = logging.getLogger(__name__)
 
-class PitchAgent:
+
+class PitchAgent(BaseAgent):
     """
     Generates the final pitch deck content in markdown format.
-    Uses Gemini to synthesize all previous agent outputs into a compelling pitch.
+    Uses Gemini (via google-adk) to synthesize agent outputs into a pitch.
     """
 
-    def __init__(self, session_manager):
-        self.session = session_manager
-        self.gemini = GeminiClient()
+    def __init__(
+        self,
+        session_manager,
+        *,
+        model=None,
+        session_service=None,
+        memory_service=None,
+        tools: Optional[Sequence[Any]] = None,
+    ):
+        super().__init__(
+            name="PitchAgent",
+            instruction="You are an expert pitch deck writer producing compelling investor-ready content.",
+            model=model or get_gemini_model(),
+            tools=tools,
+        )
+        self._session = session_manager
 
     def run(self, context: Dict[str, Any]) -> Dict[str, Any]:
         logger.info("Running PitchAgent.")
 
-        # Get all context from session
-        intake_data = self.session.get("intake")
-        market_data = self.session.get("market_research")
-        competitor_data = self.session.get("competitors")
-        product_data = self.session.get("product_architecture")
-        finance_data = self.session.get("finance")
-
-        system_instruction = """You are an expert pitch deck writer. Create compelling, investor-ready pitch content that synthesizes all the research and analysis. Write in a clear, persuasive style suitable for VCs and investors."""
+        intake_data = self._session.get("intake")
+        market_data = self._session.get("market_research")
+        competitor_data = self._session.get("competitors")
+        product_data = self._session.get("product_architecture")
+        finance_data = self._session.get("finance")
 
         prompt = f"""Based on all this startup research and analysis:
 
@@ -57,38 +69,36 @@ Write compelling, investor-ready content for each section."""
                 "business_model": "string",
                 "traction": "string",
                 "team": "string",
-                "ask": "string"
+                "ask": "string",
             },
             "key_metrics": ["array of strings"],
-            "call_to_action": "string"
+            "call_to_action": "string",
         }
 
         try:
-            structured_output = self.gemini.generate_structured(
+            structured_output = self.generate_structured(
                 prompt=prompt,
                 output_schema=output_schema,
-                system_instruction=system_instruction,
-                temperature=0.8,  # Higher creativity for pitch writing
+                temperature=0.8,
             )
 
-            # Generate markdown version
             pitch_sections = structured_output.get("pitch_sections", {})
             markdown_parts = ["# Startup Pitch\n"]
-            
+
             for section_name, content in pitch_sections.items():
                 markdown_parts.append(format_pitch_section(section_name, content))
-            
-            # Add key metrics
+
             if structured_output.get("key_metrics"):
                 markdown_parts.append("## Key Metrics\n\n")
                 for metric in structured_output["key_metrics"]:
                     markdown_parts.append(f"- {metric}\n")
                 markdown_parts.append("\n")
-            
-            # Add CTA
+
             if structured_output.get("call_to_action"):
-                markdown_parts.append(f"## Call to Action\n\n{structured_output['call_to_action']}\n")
-            
+                markdown_parts.append(
+                    f"## Call to Action\n\n{structured_output['call_to_action']}\n"
+                )
+
             pitch_markdown = "".join(markdown_parts)
             structured_output["pitch_markdown"] = pitch_markdown
 
@@ -98,7 +108,7 @@ Write compelling, investor-ready content for each section."""
                 "summary": summary,
                 "structured_output": structured_output,
                 "reasoning_notes": "Pitch deck generation completed using Gemini model",
-                "next_action": "run_evaluator_agent"
+                "next_action": "run_evaluator_agent",
             }
 
             logger.info("PitchAgent completed successfully")
@@ -112,9 +122,9 @@ Write compelling, investor-ready content for each section."""
                     "pitch_sections": {},
                     "pitch_markdown": "# Error\n\nFailed to generate pitch content.",
                     "key_metrics": [],
-                    "call_to_action": "Error"
+                    "call_to_action": "Error",
                 },
                 "reasoning_notes": f"Error: {str(e)}",
-                "next_action": "error"
+                "next_action": "error",
             }
 

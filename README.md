@@ -4,7 +4,7 @@ A multi-agent system that transforms startup ideas into comprehensive pitch deck
 
 ## Overview
 
-StartupForge uses a pipeline of specialized AI agents to:
+StartupForge uses a Google ADK-powered pipeline of specialized AI agents to:
 1. **Intake** - Normalize raw startup ideas into structured specifications
 2. **Research** - Conduct market research and competitor analysis
 3. **Design** - Create product architecture and tech stack recommendations
@@ -61,6 +61,13 @@ startupforge/
 ├── README.md
 └── requirements.txt
 ```
+
+## Technology Stack
+
+- Google ADK (Agent Development Kit) for shared session/memory services and orchestration
+- Google Gemini AI (via ADK `Gemini` model) for reasoning and content generation
+- Python 3.12+
+- Optional Google Custom Search API for live market and competitor data
 
 ## Installation
 
@@ -134,20 +141,22 @@ Edit `src/config.py` to adjust:
 
 ## Agents
 
-- **IntakeAgent**: Normalizes user ideas into structured specs
-- **MarketResearchAgent**: Conducts market size and trend analysis
-- **CompetitorAgent**: Analyzes competitive landscape
-- **ProductArchitectureAgent**: Designs tech stack and architecture
-- **FinanceAgent**: Creates financial models and projections
-- **PitchAgent**: Generates pitch deck content
-- **EvaluatorAgent**: Scores and provides refinement suggestions
+All agents subclass google-adk's `LlmAgent`, giving them shared tooling, session, and memory services:
+
+- **IntakeAgent** – Normalizes user ideas into structured specs
+- **MarketResearchAgent** – Conducts market size and trend analysis
+- **CompetitorAgent** – Analyzes competitive landscape
+- **ProductArchitectureAgent** – Designs tech stack and architecture
+- **FinanceAgent** – Creates financial models and projections
+- **PitchAgent** – Generates pitch deck content
+- **EvaluatorAgent** – Scores and provides refinement suggestions
 
 ## Tools
 
 - **SearchTool**: Web search integration for research
 - **ComputeTool**: Business modeling and calculations
 - **ExportTool**: JSON and Markdown export
-- **MCPTool**: Optional external API integration
+- **ADK Memory Tools**: `load_memory` / `preload_memory` exposed via `MemoryStore` for context recall
 
 ## Testing
 
@@ -174,7 +183,7 @@ Generated files are saved to the `output/` directory:
 
 ## Development
 
-The codebase follows a modular architecture where each agent is independent and can be extended or replaced. The orchestrator coordinates the pipeline flow, and the evaluation loop handles auto-refinement.
+Each agent is independent, extendable, and backed by ADK's session + memory services. The orchestrator uses ADK's `Runner` to coordinate execution, while the evaluation loop handles auto-refinement leveraging the shared services for context persistence.
 
 
 

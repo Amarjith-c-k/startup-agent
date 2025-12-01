@@ -1,30 +1,43 @@
-from typing import Dict, Any
+from typing import Dict, Any, Optional, Sequence
 import logging
 
-from ..utils.gemini_client import GeminiClient
+from .base_agent import BaseAgent
+from ..utils.llm_factory import get_gemini_model
 
 logger = logging.getLogger(__name__)
 
-class CompetitorAgent:
+
+class CompetitorAgent(BaseAgent):
     """
     Analyzes competitors and identifies competitive advantages.
-    Uses Gemini for competitor analysis and can integrate search_tool for web research.
+    Uses Gemini (via google-adk) for competitor analysis and optional search tools.
     """
 
-    def __init__(self, session_manager):
-        self.session = session_manager
-        self.gemini = GeminiClient()
+    def __init__(
+        self,
+        session_manager,
+        *,
+        model=None,
+        session_service=None,
+        memory_service=None,
+        tools: Optional[Sequence[Any]] = None,
+    ):
+        super().__init__(
+            name="CompetitorAgent",
+            instruction="You are a competitive intelligence analyst. Identify competitors and differentiation strategies.",
+            model=model or get_gemini_model(),
+            tools=tools,
+        )
+        self._session = session_manager
         from ..tools.search_tool import SearchTool
-        self.search_tool = SearchTool()  # Will use config if available
+
+        self._search_tool = SearchTool()
 
     def run(self) -> Dict[str, Any]:
         logger.info("Running CompetitorAgent.")
 
-        # Get context from session
-        intake_data = self.session.get("intake")
-        idea = self.session.get("idea", "")
-
-        system_instruction = """You are a competitive intelligence analyst. Identify direct and indirect competitors, analyze their strengths/weaknesses, and identify competitive advantages and differentiation strategies."""
+        intake_data = self._session.get("intake")
+        idea = self._session.get("idea", "")
 
         prompt = f"""Based on this startup idea and intake analysis:
 
@@ -47,31 +60,35 @@ Be thorough and realistic."""
                     "name": "string",
                     "strengths": ["array of strings"],
                     "weaknesses": ["array of strings"],
-                    "market_share": "number (percentage)"
+                    "market_share": "number (percentage)",
                 }
             ],
             "indirect_competitors": ["array of strings"],
             "competitive_advantages": ["array of strings"],
             "differentiation_strategy": "string",
-            "market_positioning": "string"
+            "market_positioning": "string",
         }
 
         try:
-            structured_output = self.gemini.generate_structured(
+            structured_output = self.generate_structured(
                 prompt=prompt,
                 output_schema=output_schema,
-                system_instruction=system_instruction,
                 temperature=0.6,
             )
 
             competitor_count = len(structured_output.get("direct_competitors", []))
-            summary = f"Competitive analysis completed. Identified {competitor_count} direct competitors and {len(structured_output.get('indirect_competitors', []))} indirect competitors."
+            summary = (
+                "Competitive analysis completed. Identified "
+                f"{competitor_count} direct competitors and "
+                f"{len(structured_output.get('indirect_competitors', []))} "
+                "indirect competitors."
+            )
 
             result = {
                 "summary": summary,
                 "structured_output": structured_output,
                 "reasoning_notes": "Competitor analysis completed using Gemini model",
-                "next_action": "run_product_architecture_agent"
+                "next_action": "run_product_architecture_agent",
             }
 
             logger.info("CompetitorAgent completed successfully")
@@ -86,9 +103,9 @@ Be thorough and realistic."""
                     "indirect_competitors": [],
                     "competitive_advantages": [],
                     "differentiation_strategy": "Error",
-                    "market_positioning": "Error"
+                    "market_positioning": "Error",
                 },
                 "reasoning_notes": f"Error: {str(e)}",
-                "next_action": "error"
+                "next_action": "error",
             }
 

@@ -4,6 +4,8 @@ from logging import getLogger
 from .logging_config import setup_logging
 from .core.session_manager import SessionManager
 from .core.orchestrator_agent import OrchestratorAgent
+from .memory.memory_store import MemoryStore
+from .utils.llm_factory import get_gemini_model
 
 logger = getLogger(__name__)
 
@@ -48,7 +50,13 @@ def main():
         return
 
     session_manager = SessionManager()
-    orchestrator = OrchestratorAgent(session_manager=session_manager)
+    memory_store = MemoryStore()
+    model = get_gemini_model()
+    orchestrator = OrchestratorAgent(
+        session_manager=session_manager,
+        memory_store=memory_store,
+        model=model,
+    )
 
     result = orchestrator.run_full_pipeline(user_idea=user_idea)
 

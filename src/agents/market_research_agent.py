@@ -1,30 +1,43 @@
-from typing import Dict, Any
+from typing import Dict, Any, Optional, Sequence
 import logging
 
-from ..utils.gemini_client import GeminiClient
+from .base_agent import BaseAgent
+from ..utils.llm_factory import get_gemini_model
 
 logger = logging.getLogger(__name__)
 
-class MarketResearchAgent:
+
+class MarketResearchAgent(BaseAgent):
     """
     Conducts market research and analyzes market size, trends, and opportunities.
-    Uses Gemini for market analysis and can integrate search_tool for web research.
+    Uses Gemini (via google-adk) for market analysis and can integrate SearchTool.
     """
 
-    def __init__(self, session_manager):
-        self.session = session_manager
-        self.gemini = GeminiClient()
+    def __init__(
+        self,
+        session_manager,
+        *,
+        model=None,
+        session_service=None,
+        memory_service=None,
+        tools: Optional[Sequence[Any]] = None,
+    ):
+        super().__init__(
+            name="MarketResearchAgent",
+            instruction="You are a market research analyst. Analyze market opportunities, size, trends, and insights.",
+            model=model or get_gemini_model(),
+            tools=tools,
+        )
+        self._session = session_manager
         from ..tools.search_tool import SearchTool
-        self.search_tool = SearchTool()  # Will use config if available
+
+        self._search_tool = SearchTool()
 
     def run(self) -> Dict[str, Any]:
         logger.info("Running MarketResearchAgent.")
 
-        # Get context from session
-        intake_data = self.session.get("intake")
-        idea = self.session.get("idea", "")
-
-        system_instruction = """You are a market research analyst. Analyze market opportunities, size (TAM/SAM/SOM), trends, growth rates, and key insights. Provide realistic estimates based on industry knowledge."""
+        intake_data = self._session.get("intake")
+        idea = self._session.get("idea", "")
 
         prompt = f"""Based on this startup idea and intake analysis:
 
@@ -44,44 +57,41 @@ Be realistic and data-driven in your estimates."""
             "market_size": {
                 "tam": "number (USD)",
                 "sam": "number (USD)",
-                "som": "number (USD)"
+                "som": "number (USD)",
             },
             "market_trends": ["array of strings"],
             "growth_rate": "number (percentage)",
             "key_insights": ["array of strings"],
-            "market_segments": ["array of strings"]
+            "market_segments": ["array of strings"],
         }
 
         try:
-            structured_output = self.gemini.generate_structured(
+            structured_output = self.generate_structured(
                 prompt=prompt,
                 output_schema=output_schema,
-                system_instruction=system_instruction,
                 temperature=0.6,
             )
 
-            # Safely convert to numbers for formatting
-            tam = structured_output.get('market_size', {}).get('tam', 0)
-            growth_rate = structured_output.get('growth_rate', 0)
-            
-            # Convert to float/int if they're strings
+            tam = structured_output.get("market_size", {}).get("tam", 0)
+            growth_rate = structured_output.get("growth_rate", 0)
+
             try:
                 tam = float(tam) if tam else 0
             except (ValueError, TypeError):
                 tam = 0
-            
+
             try:
                 growth_rate = float(growth_rate) if growth_rate else 0
             except (ValueError, TypeError):
                 growth_rate = 0
-            
+
             summary = f"Market research completed. TAM: ${tam:,.0f}, Growth Rate: {growth_rate:.1f}%"
 
             result = {
                 "summary": summary,
                 "structured_output": structured_output,
                 "reasoning_notes": "Market analysis completed using Gemini model",
-                "next_action": "run_competitor_agent"
+                "next_action": "run_competitor_agent",
             }
 
             logger.info("MarketResearchAgent completed successfully")
@@ -96,9 +106,9 @@ Be realistic and data-driven in your estimates."""
                     "market_trends": [],
                     "growth_rate": 0,
                     "key_insights": [],
-                    "market_segments": []
+                    "market_segments": [],
                 },
                 "reasoning_notes": f"Error: {str(e)}",
-                "next_action": "error"
+                "next_action": "error",
             }
 

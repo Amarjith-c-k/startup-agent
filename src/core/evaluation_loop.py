@@ -1,5 +1,5 @@
 import logging
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 
 from .session_manager import SessionManager
 from ..agents.evaluator_agent import EvaluatorAgent
@@ -14,15 +14,21 @@ class EvaluationLoop:
     - Then asks user if they want more refinement.
     """
 
-    def __init__(self, session_manager: SessionManager, evaluator_agent: EvaluatorAgent):
+    def __init__(
+        self,
+        session_manager: SessionManager,
+        evaluator_agent: EvaluatorAgent,
+        runner: Optional[Any] = None,
+    ):
         self.session = session_manager
         self.evaluator_agent = evaluator_agent
+        self.runner = runner
 
     def run_with_refinement(self, current_output: Dict[str, Any]) -> Dict[str, Any]:
         auto_rounds = 0
 
         while True:
-            eval_result = self.evaluator_agent.run(current_output)
+            eval_result = self._run_evaluator(current_output)
             self.session.update("evaluation", eval_result)
 
             score = eval_result.get("structured_output", {}).get("score", 0)
@@ -56,3 +62,13 @@ class EvaluationLoop:
                     break  # TEMP: stop after this for MVP
 
         return self.session.full_state()
+
+    def _run_evaluator(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        if self.runner:
+            try:
+                return self.runner.run(agent=self.evaluator_agent, payload=payload)
+            except AttributeError:
+                return self.runner.run(self.evaluator_agent, payload)
+            except Exception as exc:
+                logger.warning("Runner evaluation failed, falling back to direct call: %s", exc)
+        return self.evaluator_agent.run(payload)

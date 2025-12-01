@@ -1,24 +1,37 @@
-from typing import Dict, Any
+from typing import Dict, Any, Optional, Sequence
 import logging
 
-from ..utils.gemini_client import GeminiClient
+from .base_agent import BaseAgent
+from ..utils.llm_factory import get_gemini_model
 
 logger = logging.getLogger(__name__)
 
-class IntakeAgent:
+
+class IntakeAgent(BaseAgent):
     """
     Normalizes raw user idea into a structured startup spec.
-    Uses Gemini to extract and structure the startup idea.
+    Uses Gemini (via google-adk) to extract and structure the startup idea.
     """
 
-    def __init__(self, session_manager):
-        self.session = session_manager
-        self.gemini = GeminiClient()
+    def __init__(
+        self,
+        session_manager,
+        *,
+        model=None,
+        session_service=None,
+        memory_service=None,
+        tools: Optional[Sequence[Any]] = None,
+    ):
+        super().__init__(
+            name="IntakeAgent",
+            instruction="You are an expert startup consultant. Analyze raw startup ideas and extract structured information.",
+            model=model or get_gemini_model(),
+            tools=tools,
+        )
+        self._session = session_manager
 
     def run(self, user_idea: str) -> Dict[str, Any]:
         logger.info("Running IntakeAgent.")
-
-        system_instruction = """You are an expert startup consultant. Your role is to analyze raw startup ideas and extract structured information including the problem, solution, target users, industry, constraints, and open questions. Be thorough and insightful."""
 
         prompt = f"""Analyze this startup idea and extract structured information:
 
@@ -40,26 +53,23 @@ Provide a comprehensive analysis."""
             "target_users": ["array of strings"],
             "industry": "string",
             "constraints": ["array of strings"],
-            "open_questions": ["array of strings"]
+            "open_questions": ["array of strings"],
         }
 
         try:
-            structured_output = self.gemini.generate_structured(
+            structured_output = self.generate_structured(
                 prompt=prompt,
                 output_schema=output_schema,
-                system_instruction=system_instruction,
                 temperature=0.7,
             )
 
-            # Generate summary
             summary_prompt = f"""Based on this structured analysis:
 {structured_output}
 
 Provide a brief 2-3 sentence summary of what was extracted from the startup idea."""
 
-            summary = self.gemini.generate(
+            summary = self.generate_text(
                 summary_prompt,
-                system_instruction=system_instruction,
                 temperature=0.5,
             )
 
@@ -67,7 +77,7 @@ Provide a brief 2-3 sentence summary of what was extracted from the startup idea
                 "summary": summary.strip(),
                 "structured_output": structured_output,
                 "reasoning_notes": "Analysis completed using Gemini model",
-                "next_action": "run_market_and_competitor_agents"
+                "next_action": "run_market_and_competitor_agents",
             }
 
             logger.info("IntakeAgent completed successfully")
@@ -75,7 +85,6 @@ Provide a brief 2-3 sentence summary of what was extracted from the startup idea
 
         except Exception as e:
             logger.error(f"IntakeAgent error: {e}")
-            # Return fallback structure
             return {
                 "summary": "Error processing idea. Please try again.",
                 "structured_output": {
@@ -84,8 +93,8 @@ Provide a brief 2-3 sentence summary of what was extracted from the startup idea
                     "target_users": [],
                     "industry": "Unknown",
                     "constraints": [],
-                    "open_questions": []
+                    "open_questions": [],
                 },
                 "reasoning_notes": f"Error: {str(e)}",
-                "next_action": "error"
+                "next_action": "error",
             }

@@ -1,32 +1,44 @@
-from typing import Dict, Any
+from typing import Dict, Any, Optional, Sequence
 import logging
 import json
 
-from ..utils.gemini_client import GeminiClient
+from .base_agent import BaseAgent
+from ..utils.llm_factory import get_gemini_model
 
 logger = logging.getLogger(__name__)
 
-class EvaluatorAgent:
+
+class EvaluatorAgent(BaseAgent):
     """
     Evaluates the pitch quality and provides scoring + refinement suggestions.
-    Uses Gemini to critically evaluate the pitch and provide actionable feedback.
+    Uses Gemini (via google-adk) for evaluation.
     """
 
-    def __init__(self, session_manager):
-        self.session = session_manager
-        self.gemini = GeminiClient()
+    def __init__(
+        self,
+        session_manager,
+        *,
+        model=None,
+        session_service=None,
+        memory_service=None,
+        tools: Optional[Sequence[Any]] = None,
+    ):
+        super().__init__(
+            name="EvaluatorAgent",
+            instruction="You are an expert startup evaluator assessing pitch quality, market viability, and investor readiness.",
+            model=model or get_gemini_model(),
+            tools=tools,
+        )
+        self._session = session_manager
 
     def run(self, pitch_output: Dict[str, Any]) -> Dict[str, Any]:
         logger.info("Running EvaluatorAgent.")
 
-        # Get all context for comprehensive evaluation
-        intake_data = self.session.get("intake")
-        market_data = self.session.get("market_research")
-        competitor_data = self.session.get("competitors")
-        product_data = self.session.get("product_architecture")
-        finance_data = self.session.get("finance")
-
-        system_instruction = """You are an expert startup evaluator and investor. Critically evaluate startup pitches based on problem clarity, solution viability, market opportunity, business model strength, and pitch quality. Provide specific, actionable feedback."""
+        intake_data = self._session.get("intake")
+        market_data = self._session.get("market_research")
+        competitor_data = self._session.get("competitors")
+        product_data = self._session.get("product_architecture")
+        finance_data = self._session.get("finance")
 
         prompt = f"""Evaluate this startup pitch comprehensively:
 
@@ -55,7 +67,7 @@ Be critical but constructive. Scores should reflect real investor standards."""
                 "solution_viability": "number (0-100)",
                 "market_opportunity": "number (0-100)",
                 "business_model": "number (0-100)",
-                "pitch_quality": "number (0-100)"
+                "pitch_quality": "number (0-100)",
             },
             "strengths": ["array of strings"],
             "weaknesses": ["array of strings"],
@@ -63,37 +75,39 @@ Be critical but constructive. Scores should reflect real investor standards."""
                 {
                     "agent": "string (agent name)",
                     "action": "string (specific action)",
-                    "priority": "string (high/medium/low)"
+                    "priority": "string (high/medium/low)",
                 }
             ],
-            "recommendations": ["array of strings"]
+            "recommendations": ["array of strings"],
         }
 
         try:
-            structured_output = self.gemini.generate_structured(
+            structured_output = self.generate_structured(
                 prompt=prompt,
                 output_schema=output_schema,
-                system_instruction=system_instruction,
-                temperature=0.4,  # Lower temperature for consistent evaluation
+                temperature=0.4,
             )
 
-            # Safely convert score to number
             score = structured_output.get("score", 0)
             try:
                 score = float(score) if score else 0
             except (ValueError, TypeError):
                 score = 0
-            
-            summary = f"Evaluated pitch with score: {int(score)}/100. Strengths: {len(structured_output.get('strengths', []))}, Weaknesses: {len(structured_output.get('weaknesses', []))}"
+
+            summary = (
+                f"Evaluated pitch with score: {int(score)}/100. "
+                f"Strengths: {len(structured_output.get('strengths', []))}, "
+                f"Weaknesses: {len(structured_output.get('weaknesses', []))}"
+            )
 
             result = {
                 "summary": summary,
                 "structured_output": structured_output,
                 "reasoning_notes": "Evaluation completed using Gemini model with comprehensive analysis",
-                "next_action": "refine_if_needed"
+                "next_action": "refine_if_needed",
             }
 
-            logger.info(f"EvaluatorAgent completed. Score: {score}/100")
+            logger.info("EvaluatorAgent completed. Score: %s/100", score)
             return result
 
         except Exception as e:
@@ -106,9 +120,9 @@ Be critical but constructive. Scores should reflect real investor standards."""
                     "strengths": [],
                     "weaknesses": [],
                     "refinement_plan": [],
-                    "recommendations": []
+                    "recommendations": [],
                 },
                 "reasoning_notes": f"Error: {str(e)}",
-                "next_action": "error"
+                "next_action": "error",
             }
 
